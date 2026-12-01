@@ -279,11 +279,14 @@ fetch("https://api.open-meteo.com/v1/forecast?latitude=15.88&longitude=-61.31&cu
   el.hidden = false;
 }).catch(() => {});
 
-/* Carrousel de la section « Le logement » + Lightbox sur #gallery */
+/* Carrousel + Lightbox sur images déjà présentes dans le HTML */
 const track = document.getElementById("track");
 const count = document.getElementById("count");
 const gallery = document.getElementById("gallery");
-const galleryImgs = Array.from(document.querySelectorAll("#gallery img"));
+
+const trackImgs = track ? Array.from(track.querySelectorAll("img")) : [];
+const galleryImgs = gallery ? Array.from(gallery.querySelectorAll("img")) : [];
+const allImgs = trackImgs.length ? trackImgs : galleryImgs;
 
 const lb = document.getElementById("lb");
 const lbImg = lb ? lb.querySelector("img") : null;
@@ -293,14 +296,22 @@ const lbNext = document.getElementById("lb-next");
 const lbClose = document.getElementById("lb-x");
 let lbIndex = 0;
 
-const openLb = idx => {
-  if (!lb || !lbImg || !galleryImgs.length) return;
-  lbIndex = (idx + galleryImgs.length) % galleryImgs.length;
-  const target = galleryImgs[lbIndex];
-  lbImg.src = target.currentSrc || target.src;
-  lbImg.alt = target.alt || "";
-  if (lbCap) lbCap.textContent = target.alt || "";
+const openLbFromImg = target => {
+  if (!lb || !lbImg || !target) return;
+  const src = target.currentSrc || target.getAttribute("src") || target.src;
+  const alt = target.alt || "";
+  const idx = allImgs.indexOf(target);
+  lbIndex = idx !== -1 ? idx : 0;
+  lbImg.src = src;
+  lbImg.alt = alt;
+  if (lbCap) lbCap.textContent = alt;
   lb.hidden = false;
+};
+
+const openLbAt = idx => {
+  if (!allImgs.length) return;
+  lbIndex = (idx + allImgs.length) % allImgs.length;
+  openLbFromImg(allImgs[lbIndex]);
 };
 
 const closeLb = () => {
@@ -309,26 +320,22 @@ const closeLb = () => {
   lbImg.src = "";
 };
 
-if (track && galleryImgs.length) {
-  track.innerHTML = galleryImgs
-    .map((img, i) => `<img loading="${i === 0 ? "eager" : "lazy"}" src="${img.getAttribute("src")}" data-idx="${i}" alt="${esc(img.alt)}">`)
-    .join("");
-
+if (track && trackImgs.length) {
   const updCount = () => {
     if (!count || !track.clientWidth) return;
-    const current = Math.min(galleryImgs.length, Math.max(1, Math.round(track.scrollLeft / track.clientWidth) + 1));
-    count.textContent = `${current} / ${galleryImgs.length}`;
+    const current = Math.min(trackImgs.length, Math.max(1, Math.round(track.scrollLeft / track.clientWidth) + 1));
+    count.textContent = `${current} / ${trackImgs.length}`;
   };
 
-  track.addEventListener("scroll", updCount, {passive: true});
-  addEventListener("resize", updCount, {passive: true});
+  track.addEventListener("scroll", updCount, { passive: true });
+  addEventListener("resize", updCount, { passive: true });
   updCount();
 
   const slide = dir => {
     const end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 5;
-    if (dir > 0 && end) track.scrollTo({left: 0, behavior: "smooth"});
-    else if (dir < 0 && track.scrollLeft < 5) track.scrollTo({left: track.scrollWidth, behavior: "smooth"});
-    else track.scrollBy({left: dir * track.clientWidth, behavior: "smooth"});
+    if (dir > 0 && end) track.scrollTo({ left: 0, behavior: "smooth" });
+    else if (dir < 0 && track.scrollLeft < 5) track.scrollTo({ left: track.scrollWidth, behavior: "smooth" });
+    else track.scrollBy({ left: dir * track.clientWidth, behavior: "smooth" });
   };
 
   const prevBtn = document.getElementById("c-prev");
@@ -338,7 +345,7 @@ if (track && galleryImgs.length) {
 
   track.addEventListener("click", e => {
     const img = e.target.closest("img");
-    if (img && img.dataset.idx !== undefined) openLb(Number(img.dataset.idx));
+    if (img && track.contains(img)) openLbFromImg(img);
   });
 }
 
@@ -346,13 +353,12 @@ if (gallery) {
   gallery.addEventListener("click", e => {
     const img = e.target.closest("img");
     if (!img || !gallery.contains(img)) return;
-    const idx = galleryImgs.indexOf(img);
-    if (idx !== -1) openLb(idx);
+    openLbFromImg(img);
   });
 }
 
-if (lbPrev) lbPrev.onclick = () => openLb(lbIndex - 1);
-if (lbNext) lbNext.onclick = () => openLb(lbIndex + 1);
+if (lbPrev) lbPrev.onclick = () => openLbAt(lbIndex - 1);
+if (lbNext) lbNext.onclick = () => openLbAt(lbIndex + 1);
 if (lbClose) lbClose.onclick = closeLb;
 if (lb) {
   lb.addEventListener("click", e => {
@@ -362,6 +368,6 @@ if (lb) {
 addEventListener("keydown", e => {
   if (!lb || lb.hidden) return;
   if (e.key === "Escape") closeLb();
-  else if (e.key === "ArrowLeft") openLb(lbIndex - 1);
-  else if (e.key === "ArrowRight") openLb(lbIndex + 1);
+  else if (e.key === "ArrowLeft") openLbAt(lbIndex - 1);
+  else if (e.key === "ArrowRight") openLbAt(lbIndex + 1);
 });
