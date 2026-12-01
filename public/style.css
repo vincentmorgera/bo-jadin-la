@@ -1059,6 +1059,38 @@ footer a {
   margin-top: 1rem;
 }
 
+.faq-list {
+  max-width: 720px;
+  margin: 1.5rem auto 0;
+  text-align: left;
+}
+.faq-list details {
+  border-bottom: 1px solid var(--line);
+  padding: 1rem 0;
+}
+.faq-list summary {
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.faq-list summary::-webkit-details-marker { display: none; }
+.faq-list summary::after {
+  content: "+";
+  color: var(--azur);
+  font-size: 1.4rem;
+  font-weight: 400;
+}
+.faq-list details[open] summary::after { content: "−"; }
+.faq-list details p {
+  margin: .75rem 0 0;
+}
+
+
 .page h1 {
   font-size: clamp(2.2rem, 4.8vw, 3.2rem);
   line-height: 1.1;
