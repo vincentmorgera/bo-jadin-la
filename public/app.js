@@ -3,22 +3,6 @@ const FORM = { endpoint: "https://api.web3forms.com/submit", key: "1283c633-cbfa
 
 /* ============================== */
 const ROOM = "1686923054634848912";
-const EXT = "png"; // changez en "jpg" ou "webp" si vous convertissez vos photos
-const PHOTOS = Array.from({length:10}, (_, i) => i + 1).map(n => `images/${n}.${EXT}`);
-// Description affichée sous la photo (optionnel, "" = rien). Une entrée par photo, dans l'ordre.
-const CAPTIONS = ["", "", "", "", "", "", "", "", "", ""];
-const ALTS = [
-  "Chambre climatisée avec lit double 160  cm, Bò Jadin La, Grand-Bourg",
-  "Chambre ouvrant sur la terrasse et le jardin tropical",
-  "Coin cuisine sur la terrasse : machine à café, bouilloire, grille-pain et minibar",
-  "Dressing avec étagères et porte coulissante ancienne",
-  "Salle d'eau avec douche à l'italienne et carrelage feuillage",
-  "Accès à la salle d'eau depuis la chambre",
-  "Terrasse privée de 15 m² avec fauteuils et vue sur le jardin",
-  "Entrée indépendante du logement et terrasse couverte",
-  "Vue sur le jardin tropical depuis la terrasse",
-  "Terrasse en soirée avec coin cuisine"
-];
 
 /* Nav, reveal */
 const nav = document.getElementById("nav");
@@ -26,41 +10,6 @@ const onScroll = () => nav.classList.toggle("solid", scrollY > 60);
 addEventListener("scroll", onScroll, {passive:true}); onScroll();
 const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add("in")), {threshold:.1});
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
-
-/* Galerie + lightbox */
-const lb = document.getElementById("lb"), lbImg = lb.querySelector("img"), lbCap = document.getElementById("lb-cap");
-let cur = 0;
-const show = i => {
-  cur = (i + PHOTOS.length) % PHOTOS.length;
-  lbImg.src = PHOTOS[cur];
-  lbImg.alt = ALTS[cur];
-  lbCap.textContent = CAPTIONS[cur] || "";
-  lb.hidden = false;
-};
-const closeLb = () => lb.hidden = true;
-document.getElementById("gallery").innerHTML = PHOTOS.map((p,i) =>
-    `<img loading="lazy" src="${p}" data-full="${p}" alt="${ALTS[i]}">`).join("");
-document.getElementById("gallery").addEventListener("click", e => {
-  if (e.target.dataset.full) show(PHOTOS.indexOf(e.target.dataset.full));
-});
-lb.addEventListener("click", e => { if (e.target === lb) closeLb(); });
-document.getElementById("lb-x").onclick = closeLb;
-document.getElementById("lb-prev").onclick = () => show(cur - 1);
-document.getElementById("lb-next").onclick = () => show(cur + 1);
-addEventListener("keydown", e => {
-  if (lb.hidden) return;
-  if (e.key === "Escape") closeLb();
-  else if (e.key === "ArrowLeft") show(cur - 1);
-  else if (e.key === "ArrowRight") show(cur + 1);
-});
-let x0 = null;
-lb.addEventListener("touchstart", e => x0 = e.touches[0].clientX, {passive:true});
-lb.addEventListener("touchend", e => {
-  if (x0 === null) return;
-  const dx = e.changedTouches[0].clientX - x0;
-  if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1));
-  x0 = null;
-});
 
 /* Avis (données dans data/reviews.json) */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
