@@ -20,7 +20,7 @@ const parts = {
     quotes: list.map((t, i) =>
         `<blockquote${i >= 3 ? ' hidden' : ''}><div class="rev-text">“${esc(t.text)}”</div>` +
         `<cite>${esc(t.author)}${t.date ? ' · ' + esc(monthFr(t.date)) : ''} · ${srcName(t.source)}</cite></blockquote>`
-    ).join('')
+    ).join('\n')
 };
 
 let page = fs.readFileSync('public/index.html', 'utf8');
