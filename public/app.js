@@ -11,7 +11,6 @@ addEventListener("scroll", onScroll, {passive:true}); onScroll();
 const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add("in")), {threshold:.1});
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 
-/* Avis (données dans data/reviews.json) */
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fr = v => String(v).replace(".", ",");
 
@@ -107,7 +106,7 @@ fetch("data/reviews.json", {cache:"no-cache"}).then(r => r.json()).then(r => {
   const monthFr = d => /^\d{4}-\d{2}/.test(d) ? new Date(+d.slice(0,4), +d.slice(5,7) - 1, 1).toLocaleDateString("fr-FR", {month:"long", year:"numeric"}) : d;
   const card = t => `<blockquote>${t.stars ? `<div class="gs stars">${"★".repeat(Math.min(5, +t.stars || 0))}</div>` : ""}<div class="rev-text">“${esc(t.text)}”</div><cite>${esc(t.author)}${t.date ? " · " + esc(monthFr(t.date)) : ""} · ${logo(t.source)}</cite></blockquote>`;
   const quotes = document.getElementById("quotes"), moreBtn = document.getElementById("more-rev");
-  quotes.innerHTML = "";   
+  quotes.innerHTML = "";
   let shown = 0;
   const showMore = () => {
     quotes.insertAdjacentHTML("beforeend", list.slice(shown, shown + 3).map(card).join(""));
