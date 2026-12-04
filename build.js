@@ -11,15 +11,14 @@ const monthFr = d => /^\d{4}-\d{2}/.test(d)
 const srcName = s => String(s || '').toLowerCase() === 'google' ? 'Google' : 'Airbnb';
 
 const list = (r.testimonials || []).slice()
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-    .slice(0, 3);
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
 const total = (r.count || 0) + ((r.google || {}).count || 0);
 const parts = {
     rating: r.rating ? `<span class="rate">${fr(r.rating)} ★ <small>${total} avis Airbnb et Google</small></span>` : '',
     tags: (r.tags || []).map(t => `<span>${esc(t)}</span>`).join(''),
-    quotes: list.map(t =>
-        `<blockquote><div class="rev-text">“${esc(t.text)}”</div>` +
+    quotes: list.map((t, i) =>
+        `<blockquote${i >= 3 ? ' hidden' : ''}><div class="rev-text">“${esc(t.text)}”</div>` +
         `<cite>${esc(t.author)}${t.date ? ' · ' + esc(monthFr(t.date)) : ''} · ${srcName(t.source)}</cite></blockquote>`
     ).join('')
 };
