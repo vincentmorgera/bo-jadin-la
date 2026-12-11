@@ -120,11 +120,37 @@ fetch("data/reviews.json", {cache:"no-cache"}).then(r => r.json()).then(r => {
   if (r.updated) document.getElementById("rev-updated").textContent = "Notes et avis Airbnb/Google des voyageurs ayant séjourné dans le logement. Mis à jour le " + new Date(r.updated).toLocaleDateString("fr-FR",{dateStyle:"long"}) ;
 }).catch(() => {});
 
-/* Calendrier */
-/* Tarifs (données dans data/tarifs.json) */
-let T = {nightly:56, periods:[], taxPerPersonNight:2, cleaning:0, minNights:1};
-const priceOf = k => (T.periods || []).find(p => k >= p.from && k <= p.to)?.nightly ?? T.nightly;
+/* Calendrier — grille pré-rendue par build-calendar.js */
+const monthsEl = document.getElementById("months");
+const T = { taxPerPersonNight: +monthsEl.dataset.tax || 0, cleaning: +monthsEl.dataset.cleaning || 0, minNights: +monthsEl.dataset.min || 1 };
+const pad = n => String(n).padStart(2,"0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
+const addDays = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
+const fmt = (s,o={day:"numeric",month:"short"}) => parse(s).toLocaleDateString("fr-FR",o);
+const todayKey = key(new Date());
+
+const months = [...monthsEl.querySelectorAll(".month")];
+const days = [...monthsEl.querySelectorAll(".d")];
+const cell = new Map(days.map(el => [el.dataset.k, el]));
+
+// Page générée avant aujourd'hui : on ne corrige que « past » / « today »
+days.forEach(el => {
+  const k = el.dataset.k, c = el.classList;
+  c.toggle("today", k === todayKey);
+  if (k < todayKey && !c.contains("past")) { c.remove("booked","has-note"); c.add("past"); el.removeAttribute("title"); el.querySelector("small")?.remove(); }
+});
+
+const isBusy  = k => { const el = cell.get(k); return !el || el.classList.contains("booked") || el.classList.contains("past"); };
+const priceOf = k => +cell.get(k)?.dataset.p || 0;
+const noteOf  = k => cell.get(k)?.title || "";
 const eur = v => v.toLocaleString("fr-FR",{maximumFractionDigits:2}) + " €";
+
+let view = Math.max(0, months.findIndex(m => m.dataset.m === todayKey.slice(0,7)));
+const maxView = Math.max(0, months.length - 2);
+view = Math.min(view, maxView);
+let a = null, b = null;
+
 const quoteText = (n, g, html = true) => {
   const s = k => k > 1 ? "s" : "";
   const prices = [];
@@ -135,57 +161,27 @@ const quoteText = (n, g, html = true) => {
   lines.push(`Taxe de séjour : ${eur(T.taxPerPersonNight)} × ${g} personne${s(g)} × ${n} nuit${s(n)} = ${eur(n*g*T.taxPerPersonNight)}`);
   if (T.cleaning) lines.push(`Ménage : ${eur(T.cleaning)}`);
   lines.push("Frais de plateforme : 0 €");
-  const total = `Total : ${eur(prices.reduce((x, p) => x + p, 0) + n*g*T.taxPerPersonNight + (T.cleaning || 0))}`;
+  const total = `Total : ${eur(prices.reduce((x, p) => x + p, 0) + n*g*T.taxPerPersonNight + T.cleaning)}`;
   return html ? lines.join("<br>") + `<br><b>${total}</b>` : lines.join("\n") + "\n" + total;
 };
 const nightsCount = () => Math.round((parse(b)-parse(a))/864e5);
 const updateQuote = () => { const q = document.getElementById("quote"); if (q) q.innerHTML = quoteText(nightsCount(), parseInt(document.getElementById("f-guests").value)); };
-const pad = n => String(n).padStart(2,"0");
-const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
-const addDays = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
-const fmt = (s,o={day:"numeric",month:"short"}) => parse(s).toLocaleDateString("fr-FR",o);
-const todayKey = key(new Date());
-
-const busy = new Set();            // nuits occupées (clé = jour de la nuit)
-const notes = new Map();           // commentaires par nuit (manual.json)
-let view = new Date(); view.setDate(1);
-const MAX_MONTHS_AHEAD = 6;   // dernier mois visible = mois courant + 6
-const minView = new Date(view.getFullYear(), view.getMonth(), 1);
-const maxView = new Date(view.getFullYear(), view.getMonth() + MAX_MONTHS_AHEAD - 1, 1); // 1er mois affiché (2 mois visibles)
-let a = null, b = null;
-
-const nightsFree = (from, to) => { for (let d = parse(from); key(d) < to; d = addDays(d,1)) if (busy.has(key(d))) return false; return true; };
-const stayNotes = () => { const s = new Set(); for (let d = parse(a); key(d) < b; d = addDays(d,1)) if (notes.has(key(d))) s.add(notes.get(key(d))); return [...s]; };
-
-function renderMonth(first) {
-  const days = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
-  const off = (first.getDay()+6)%7;
-  let h = `<div class="month"><h3>${first.toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}</h3><div class="grid">`;
-  h += ["L","M","M","J","V","S","D"].map(x => `<div class="wd">${x}</div>`).join("");
-  h += '<div class="empty"></div>'.repeat(off);
-  for (let i = 1; i <= days; i++) {
-    const d = new Date(first.getFullYear(), first.getMonth(), i), k = key(d);
-    const c = ["d"];
-    if (k < todayKey) c.push("past");
-    else if (busy.has(k)) { c.push("booked"); if (a && !b && k > a) c.push("end-ok"); }
-    if (k === todayKey) c.push("today");
-    if (k === a || k === b) c.push("sel");
-    else if (a && b && k > a && k < b) c.push("range");
-    const note = k >= todayKey && notes.get(k); if (note) c.push("has-note");
-    h += `<button class="${c.join(" ")}" data-k="${k}"${note ? ` title="${esc(note)}"` : ""}>${i}${c.includes("past")||c.includes("booked")?"":`<small>${priceOf(k)} €</small>`}</button>`;
-  }
-  return h + "</div></div>";
-}
+const nightsFree = (from, to) => { for (let d = parse(from); key(d) < to; d = addDays(d,1)) if (isBusy(key(d))) return false; return true; };
+const stayNotes = () => { const s = new Set(); for (let d = parse(a); key(d) < b; d = addDays(d,1)) { const t = noteOf(key(d)); if (t) s.add(t); } return [...s]; };
 
 function render() {
-  document.getElementById("prev").disabled = view <= minView;
+  months.forEach((m, i) => m.hidden = i < view || i > view + 1);
+  document.getElementById("prev").disabled = view <= 0;
   document.getElementById("next").disabled = view >= maxView;
-  const m2 = new Date(view.getFullYear(), view.getMonth()+1, 1);
-  document.getElementById("months").innerHTML = renderMonth(view) + renderMonth(m2);
+  days.forEach(el => {
+    const k = el.dataset.k, c = el.classList;
+    c.toggle("sel", k === a || k === b);
+    c.toggle("range", !!(a && b && k > a && k < b));
+    c.toggle("end-ok", !!(a && !b && k > a && c.contains("booked")));
+  });
   const r = document.getElementById("result");
   if (a && b) {
-    const n = Math.round((parse(b)-parse(a))/864e5);
+    const n = nightsCount();
     if (n < T.minNights) { r.className = "result bad"; r.hidden = false; r.innerHTML = `<span>Séjour minimum : ${T.minNights} nuits.</span>`; return; }
     delete captchaIds["captcha-req"];
     r.className = "result col"; r.hidden = false;
@@ -208,22 +204,23 @@ function render() {
     mountCaptcha("captcha-req");
   } else if (a) {
     r.className = "result"; r.hidden = false;
-    r.innerHTML = `<span>Arrivée le <b>${fmt(a)}</b>. Choisissez maintenant votre date de départ.${notes.has(a) ? `<br>ℹ️ ${esc(notes.get(a))}` : ""}</span>`;
+    r.innerHTML = `<span>Arrivée le <b>${fmt(a)}</b>. Choisissez maintenant votre date de départ.${noteOf(a) ? `<br>ℹ️ ${esc(noteOf(a))}` : ""}</span>`;
   } else r.hidden = true;
 }
 
-document.getElementById("months").addEventListener("click", e => {
-  const k = e.target.dataset.k; if (!k) return;
-  const isBusy = busy.has(k);
-  if (!a || (a && b)) { if (isBusy) return; a = k; b = null; }
-  else if (k <= a) { if (isBusy) return; a = k; }
+monthsEl.addEventListener("click", e => {
+  const el = e.target.closest("[data-k]"); if (!el || el.classList.contains("past")) return;
+  const k = el.dataset.k, busyK = isBusy(k);
+  if (!a || b) { if (busyK) return; a = k; b = null; }
+  else if (k <= a) { if (busyK) return; a = k; }
   else if (nightsFree(a, k)) b = k;
   else { const r = document.getElementById("result"); r.hidden = false; r.className = "result bad";
-    r.innerHTML = "<span>Cette période contient des nuits occupées. Essayez d'autres dates.</span>"; a = isBusy ? null : k; b = null; return; }
+    r.innerHTML = "<span>Cette période contient des nuits occupées. Essayez d'autres dates.</span>"; a = busyK ? null : k; b = null; return; }
   render();
 });
-document.getElementById("prev").onclick = () => { if (view > minView) { view = new Date(view.getFullYear(), view.getMonth()-1, 1); render(); } };
-document.getElementById("next").onclick = () => { if (view < maxView) { view = new Date(view.getFullYear(), view.getMonth()+1, 1); render(); } };
+document.getElementById("prev").onclick = () => { if (view > 0) { view--; render(); } };
+document.getElementById("next").onclick = () => { if (view < maxView) { view++; render(); } };
+render();
 
 document.getElementById("result").addEventListener("change", e => e.target.id === "f-guests" && updateQuote());
 document.getElementById("result").addEventListener("click", async e => {
@@ -252,22 +249,6 @@ document.getElementById("result").addEventListener("click", async e => {
   }
   else { st.textContent = "L'envoi a échoué. Merci de réessayer."; btn.disabled = false; resetCaptcha("captcha-req"); }
 });
-
-const load = u => fetch(u, {cache:"no-cache"}).then(r => r.json()).catch(() => ({bookings:[]}));
-Promise.all([load("data/bookings.json"), load("data/manual.json"), load("data/tarifs.json")]).then(([data, man, tar]) => {
-  if (tar.nightly) T = {...T, ...tar};
-
-  const block = list => list.forEach(({start, end, note}) => {
-    for (let d = parse(start); key(d) < end; d = addDays(d,1)) { busy.add(key(d)); if (note) notes.set(key(d), note); }
-  });
-  block(data.bookings || []);                       // Airbnb
-  (man.open || []).forEach(({from, to, note}) => {  // rouvert sur le site uniquement
-    for (let d = parse(from); key(d) <= to; d = addDays(d,1)) { busy.delete(key(d)); if (note) notes.set(key(d), note); }
-  });
-  block(man.bookings || []);                        // blocages manuels (prioritaires)
-  if (data.updated) document.getElementById("updated").textContent = "Dernière modification du calendrier le " + new Date(data.updated).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"});
-  render();
-}).catch(() => { render(); });
 
 /* Météo du moment à Grand-Bourg (Open-Meteo, sans clé) */
 const WMO = c => c === 0 ? ["☀️","Grand soleil"] : c <= 2 ? ["🌤️","Peu nuageux"] : c === 3 ? ["☁️","Couvert"] :
